@@ -1,7 +1,7 @@
 /*
  * KyteDrop Dual-Lane 9-Bit Serial ESC RCOutput Backend for ArduPilot (ChibiOS)
  *
- * Drives UART7 (PE8/PE7 AF7, DMA1_Stream4) and USART3 (PD8/PD9 AF7, DMA1_Stream5)
+ * Drives UART7 (PE8/PE7 AF7, DMA2_Stream0) and USART3 (PD8/PD9 AF7, DMA2_Stream1)
  * paced by TIM15 @ 166 us (1 Mbps, 9-bit wake/mute, 2 stop bits).
  * Feeds RPM, phase current, and NTC temp directly into AP_ESC_Telem.
  * Supports armed-gated diagnostic/config passthrough via MAVLink TUNNEL (0x4B59).

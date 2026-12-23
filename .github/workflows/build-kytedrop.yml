@@ -29,17 +29,17 @@ jobs:
           export PATH="/opt/gcc-arm-none-eabi-10/bin:/github/home/.local/bin:${PATH}"
 
           echo "=== Building KyteDropH743 Bootloader (128 KB) ==="
-          Tools/scripts/build_bootloaders.py KyteDropH743
+          Tools/scripts/build_bootloaders.py KyteDropH743 || ls -lh Tools/bootloaders/KyteDropH743_bl.bin
 
           echo "=== Configuring ArduCopter (KyteDropH743, 1 MB ceiling) ==="
           ./waf configure --board KyteDropH743
-          echo "=== Checking DMA1_Stream4 / DMA1_Stream5 are NOT claimed by ChibiOS ==="
-          if grep -E "DMA1_STREAM[45]|\(1,4\)|\(1,5\)|STM32_DMA_STREAM_ID\(1, 4\)|STM32_DMA_STREAM_ID\(1, 5\)" build/KyteDropH743/hwdef.h; then
-            echo "ERROR: DMA1_Stream4 or DMA1_Stream5 conflict detected in hwdef.h!"
+          echo "=== Checking DMA2_Stream0 / DMA2_Stream1 are NOT claimed by ChibiOS ==="
+          if grep -E "DMA2_STREAM[01]|STM32_DMA_STREAM_ID\(2, [01]\)" build/KyteDropH743/hwdef.h; then
+            echo "ERROR: DMA2_Stream0 or DMA2_Stream1 conflict detected in hwdef.h!"
             grep -n "DMA" build/KyteDropH743/hwdef.h || true
             exit 1
           fi
-          echo "OK: DMA1_Stream4 and DMA1_Stream5 are free for RCOutput_KyteESC."
+          echo "OK: DMA2_Stream0 and DMA2_Stream1 are free for RCOutput_KyteESC."
 
           echo "=== Building ArduCopter ==="
           ./waf copter

@@ -75,14 +75,14 @@ using namespace ChibiOS;
 #define KYTE_NTC_KELVIN_OFFSET       273.15f
 
 #define KYTE_MOTOR1_UART             UART7
-#define KYTE_MOTOR1_DMA_STREAM       DMA1_Stream4
-#define KYTE_MOTOR1_DMAMUX_CH        DMAMUX1_Channel4
+#define KYTE_MOTOR1_DMA_STREAM       DMA2_Stream0
+#define KYTE_MOTOR1_DMAMUX_CH        DMAMUX1_Channel8
 #define KYTE_MOTOR1_DMAMUX_REQ       79U
 #define KYTE_MOTOR1_DMA_IFCR_MASK    (0x3DUL << 0U)
 
 #define KYTE_MOTOR2_UART             USART3
-#define KYTE_MOTOR2_DMA_STREAM       DMA1_Stream5
-#define KYTE_MOTOR2_DMAMUX_CH        DMAMUX1_Channel5
+#define KYTE_MOTOR2_DMA_STREAM       DMA2_Stream1
+#define KYTE_MOTOR2_DMAMUX_CH        DMAMUX1_Channel9
 #define KYTE_MOTOR2_DMAMUX_REQ       45U
 #define KYTE_MOTOR2_DMA_IFCR_MASK    (0x3DUL << 6U)
 
@@ -122,7 +122,7 @@ void RCOutput_KyteESC::_configure_peripherals(void)
 {
     osalSysLock();
 
-    RCC->AHB1ENR  |= RCC_AHB1ENR_DMA1EN;
+    RCC->AHB1ENR  |= RCC_AHB1ENR_DMA2EN;
     RCC->APB1LENR |= RCC_APB1LENR_UART7EN | RCC_APB1LENR_USART3EN;
     __DSB();
     (void)RCC->APB1LENR;
@@ -149,7 +149,7 @@ void RCOutput_KyteESC::_configure_peripherals(void)
     KYTE_MOTOR1_UART->CR1 |= USART_CR1_TE | USART_CR1_RE | USART_CR1_UE;
 
     KYTE_MOTOR1_DMAMUX_CH->CCR  = KYTE_MOTOR1_DMAMUX_REQ;
-    DMA1->HIFCR                 = KYTE_MOTOR1_DMA_IFCR_MASK;
+    DMA2->LIFCR                 = KYTE_MOTOR1_DMA_IFCR_MASK;
     KYTE_MOTOR1_DMA_STREAM->CR &= ~DMA_SxCR_EN;
     while (KYTE_MOTOR1_DMA_STREAM->CR & DMA_SxCR_EN) {}
     KYTE_MOTOR1_DMA_STREAM->PAR  = (uint32_t)&KYTE_MOTOR1_UART->RDR;
@@ -167,7 +167,7 @@ void RCOutput_KyteESC::_configure_peripherals(void)
     KYTE_MOTOR2_UART->CR1 |= USART_CR1_TE | USART_CR1_RE | USART_CR1_UE;
 
     KYTE_MOTOR2_DMAMUX_CH->CCR  = KYTE_MOTOR2_DMAMUX_REQ;
-    DMA1->HIFCR                 = KYTE_MOTOR2_DMA_IFCR_MASK;
+    DMA2->LIFCR                 = KYTE_MOTOR2_DMA_IFCR_MASK;
     KYTE_MOTOR2_DMA_STREAM->CR &= ~DMA_SxCR_EN;
     while (KYTE_MOTOR2_DMA_STREAM->CR & DMA_SxCR_EN) {}
     KYTE_MOTOR2_DMA_STREAM->PAR  = (uint32_t)&KYTE_MOTOR2_UART->RDR;
@@ -336,14 +336,14 @@ void RCOutput_KyteESC::_launch_transfer(void)
     uint32_t timeout = KYTE_DMA_TIMEOUT_FAST;
     while (((KYTE_MOTOR1_DMA_STREAM->CR | KYTE_MOTOR2_DMA_STREAM->CR) & DMA_SxCR_EN) && --timeout) {}
 
-    DMA1->HIFCR                  = KYTE_MOTOR1_DMA_IFCR_MASK;
+    DMA2->LIFCR                  = KYTE_MOTOR1_DMA_IFCR_MASK;
     KYTE_MOTOR1_UART->ICR        = KYTE_UART_ERR_CLR_MASK;
     KYTE_MOTOR1_UART->RQR        = USART_RQR_RXFRQ | USART_RQR_MMRQ;
     KYTE_MOTOR1_DMA_STREAM->M0AR = (uint32_t)s_motor_rx[0];
     KYTE_MOTOR1_DMA_STREAM->NDTR = _rx_limit;
     KYTE_MOTOR1_DMA_STREAM->CR   = KYTE_DMA_CR | DMA_SxCR_EN;
 
-    DMA1->HIFCR                  = KYTE_MOTOR2_DMA_IFCR_MASK;
+    DMA2->LIFCR                  = KYTE_MOTOR2_DMA_IFCR_MASK;
     KYTE_MOTOR2_UART->ICR        = KYTE_UART_ERR_CLR_MASK;
     KYTE_MOTOR2_UART->RQR        = USART_RQR_RXFRQ | USART_RQR_MMRQ;
     KYTE_MOTOR2_DMA_STREAM->M0AR = (uint32_t)s_motor_rx[1];
@@ -522,7 +522,7 @@ void RCOutput_KyteESC::_arm_rx(uint8_t lane)
     uint32_t timeout = KYTE_DMA_TIMEOUT_ARM;
     while ((s->CR & DMA_SxCR_EN) && --timeout) {}
 
-    DMA1->HIFCR = (lane == 0U) ? KYTE_MOTOR1_DMA_IFCR_MASK : KYTE_MOTOR2_DMA_IFCR_MASK;
+    DMA2->LIFCR = (lane == 0U) ? KYTE_MOTOR1_DMA_IFCR_MASK : KYTE_MOTOR2_DMA_IFCR_MASK;
     u->ICR      = KYTE_UART_ERR_CLR_MASK;
     u->RQR      = USART_RQR_RXFRQ | USART_RQR_MMRQ;
 
