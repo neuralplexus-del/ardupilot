@@ -1,0 +1,66 @@
+name: Build KyteDropH743 (1MB)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'kytedrop-*'
+
+concurrency:
+  group: kytedrop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    container: ardupilot/ardupilot-dev-chibios:v0.1.3
+
+    steps:
+      - name: Checkout fork with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build bootloader and ArduCopter (KyteDropH743)
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          export PATH="/opt/gcc-arm-none-eabi-10/bin:/github/home/.local/bin:${PATH}"
+
+          echo "=== Building KyteDropH743 Bootloader (128 KB) ==="
+          Tools/scripts/build_bootloaders.py KyteDropH743
+
+          echo "=== Configuring ArduCopter (KyteDropH743, 1 MB ceiling) ==="
+          ./waf configure --board KyteDropH743
+          echo "=== Checking DMA1_Stream4 / DMA1_Stream5 are NOT claimed by ChibiOS ==="
+          if grep -E "DMA1_STREAM[45]|\(1,4\)|\(1,5\)|STM32_DMA_STREAM_ID\(1, 4\)|STM32_DMA_STREAM_ID\(1, 5\)" build/KyteDropH743/hwdef.h; then
+            echo "ERROR: DMA1_Stream4 or DMA1_Stream5 conflict detected in hwdef.h!"
+            grep -n "DMA" build/KyteDropH743/hwdef.h || true
+            exit 1
+          fi
+          echo "OK: DMA1_Stream4 and DMA1_Stream5 are free for RCOutput_KyteESC."
+
+          echo "=== Building ArduCopter ==="
+          ./waf copter
+
+          echo "=== Size Summary ==="
+          arm-none-eabi-size build/KyteDropH743/bin/arducopter
+          ls -lh build/KyteDropH743/bin/arducopter* Tools/bootloaders/KyteDropH743_bl.* || true
+
+          BIN_BYTES=$(stat -c%s build/KyteDropH743/bin/arducopter.bin)
+          MAX_APP_BYTES=$((896 * 1024))
+          echo "arducopter.bin = ${BIN_BYTES} bytes (limit: ${MAX_APP_BYTES} bytes = 896 KB)"
+          if [ "${BIN_BYTES}" -gt "${MAX_APP_BYTES}" ]; then
+            echo "ERROR: arducopter.bin exceeds 896 KB app slot!"
+            exit 1
+          fi
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: KyteDropH743-arducopter-1mb
+          path: |
+            build/KyteDropH743/bin/arducopter*
+            build/KyteDropH743/hwdef.h
+            Tools/bootloaders/KyteDropH743_bl.*

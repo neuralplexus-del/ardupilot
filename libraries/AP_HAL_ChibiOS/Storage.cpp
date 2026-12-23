@@ -74,6 +74,16 @@ void Storage::_storage_open(void)
 
 #endif // HAL_WITH_RAMTRON
 
+#if defined(HAL_WITH_I2C_EEPROM) && HAL_WITH_I2C_EEPROM
+    if (_i2c_eeprom_read_all()) {
+        _save_backup();
+        _initialisedType = StorageBackend::I2CEEPROM;
+        ::printf("Initialised Storage type=%d (I2C EEPROM)\n", _initialisedType);
+        return;
+    }
+    AP_HAL::panic("Unable to init I2C EEPROM storage");
+#endif // HAL_WITH_I2C_EEPROM
+
 // allow for devices with no FRAM chip to fall through to other storage
 #ifdef STORAGE_FLASH_PAGE
         // load from storage backend
@@ -283,6 +293,14 @@ void Storage::_timer_tick(void)
     }
 #endif
 
+#if defined(HAL_WITH_I2C_EEPROM) && HAL_WITH_I2C_EEPROM
+    if (_initialisedType == StorageBackend::I2CEEPROM) {
+        if (_i2c_eeprom_write_line(i, tmpline)) {
+            write_ok = true;
+        }
+    }
+#endif
+
 #ifdef USE_POSIX
     if ((_initialisedType == StorageBackend::SDCard) && log_fd != -1) {
         uint32_t offset = CH_STORAGE_LINE_SIZE*i;
@@ -461,6 +479,11 @@ bool Storage::erase(void)
         return AP_HAL::Storage::erase();
     }
 #endif
+#if defined(HAL_WITH_I2C_EEPROM) && HAL_WITH_I2C_EEPROM
+    if (_initialisedType == StorageBackend::I2CEEPROM) {
+        return AP_HAL::Storage::erase();
+    }
+#endif
 #ifdef USE_POSIX
     if (_initialisedType == StorageBackend::SDCard) {
         return AP_HAL::Storage::erase();
@@ -486,5 +509,49 @@ bool Storage::get_storage_ptr(void *&ptr, size_t &size)
     return true;
 }
 
+
+#if defined(HAL_WITH_I2C_EEPROM) && HAL_WITH_I2C_EEPROM
+bool Storage::_i2c_eeprom_read_all(void)
+{
+    if (!_i2c_eeprom) {
+        _i2c_eeprom = hal.i2c_mgr->get_device(HAL_STORAGE_I2C_EEPROM_BUS, HAL_STORAGE_I2C_EEPROM_ADDR);
+    }
+    if (!_i2c_eeprom) {
+        return false;
+    }
+    WITH_SEMAPHORE(_i2c_eeprom->get_semaphore());
+    for (uint32_t offset = 0; offset < CH_STORAGE_SIZE; offset += 64U) {
+        const uint8_t addr_buf[2] = { (uint8_t)(offset >> 8), (uint8_t)(offset & 0xFFU) };
+        const size_t n = ((CH_STORAGE_SIZE - offset) >= 64U) ? 64U : (CH_STORAGE_SIZE - offset);
+        if (!_i2c_eeprom->transfer(addr_buf, 2U, &_buffer[offset], n)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool Storage::_i2c_eeprom_write_line(uint16_t line, const uint8_t *data)
+{
+    if (!_i2c_eeprom) {
+        return false;
+    }
+    const uint32_t now_ms = AP_HAL::millis();
+    /* AT24C256C max internal write cycle t_WR is 5 ms; pace writes at 10 ms */
+    if (_last_eeprom_write_ms != 0U && (uint32_t)(now_ms - _last_eeprom_write_ms) < 10U) {
+        return false;
+    }
+    WITH_SEMAPHORE(_i2c_eeprom->get_semaphore());
+    const uint16_t offset = (uint16_t)(line * CH_STORAGE_LINE_SIZE);
+    uint8_t pkt[2U + CH_STORAGE_LINE_SIZE];
+    pkt[0] = (uint8_t)(offset >> 8);
+    pkt[1] = (uint8_t)(offset & 0xFFU);
+    memcpy(&pkt[2], data, CH_STORAGE_LINE_SIZE);
+    if (!_i2c_eeprom->transfer(pkt, sizeof(pkt), nullptr, 0U)) {
+        return false;
+    }
+    _last_eeprom_write_ms = AP_HAL::millis();
+    return true;
+}
+#endif // HAL_WITH_I2C_EEPROM
 
 #endif // HAL_USE_EMPTY_STORAGE

@@ -27,6 +27,9 @@
 #include <AP_AdvancedFailsafe/AP_AdvancedFailsafe.h>
 #include <AP_AHRS/AP_AHRS.h>
 #include <AP_HAL/AP_HAL.h>
+#if CONFIG_HAL_BOARD == HAL_BOARD_CHIBIOS && defined(HAL_KYTE_ESC_ENABLED) && HAL_KYTE_ESC_ENABLED
+#include <AP_HAL_ChibiOS/RCOutput_KyteESC.h>
+#endif
 #include <AP_Arming/AP_Arming.h>
 #include <AP_InternalError/AP_InternalError.h>
 #include <AP_Logger/AP_Logger.h>
@@ -4074,6 +4077,39 @@ void GCS_MAVLINK::handle_message(const mavlink_message_t &msg)
     case MAVLINK_MSG_ID_SERIAL_CONTROL:
         handle_serial_control(msg);
         break;
+#endif
+
+#if CONFIG_HAL_BOARD == HAL_BOARD_CHIBIOS && defined(HAL_KYTE_ESC_ENABLED) && HAL_KYTE_ESC_ENABLED && defined(AP_MAVLINK_MSG_TUNNEL_ENABLED) && AP_MAVLINK_MSG_TUNNEL_ENABLED
+    case MAVLINK_MSG_ID_TUNNEL: {
+        mavlink_tunnel_t tunnel;
+        mavlink_msg_tunnel_decode(&msg, &tunnel);
+        if (tunnel.payload_type == ChibiOS::RCOutput_KyteESC::TUNNEL_TYPE_KY &&
+            (tunnel.target_system == 0U || tunnel.target_system == mavlink_system.sysid) &&
+            (tunnel.target_component == 0U || tunnel.target_component == mavlink_system.compid) &&
+            tunnel.payload_length >= 4U && tunnel.payload_length <= 8U) {
+            const uint8_t lane = tunnel.payload[0];
+            uint16_t rx_words[8] {};
+            uint8_t rx_count = 0U;
+            auto *rco = static_cast<ChibiOS::RCOutput_KyteESC *>(hal.rcout);
+            const bool ok = rco->passthrough_exchange(lane,
+                                                      &tunnel.payload[1],
+                                                      (uint8_t)(tunnel.payload_length - 1U),
+                                                      rx_words, 8U, rx_count);
+            uint8_t reply[128] {};
+            reply[0] = lane;
+            reply[1] = ok ? 0xFFU : 0xF0U;
+            const uint8_t copy_n = (rx_count > 8U) ? 8U : rx_count;
+            for (uint8_t i = 0U; i < copy_n; i++) {
+                reply[2U + i * 2U]      = (uint8_t)(rx_words[i] & 0xFFU);
+                reply[2U + i * 2U + 1U] = (uint8_t)((rx_words[i] >> 8) & 0xFFU);
+            }
+            const uint8_t reply_len = (uint8_t)(2U + copy_n * 2U);
+            mavlink_msg_tunnel_send(chan, msg.sysid, msg.compid,
+                                    ChibiOS::RCOutput_KyteESC::TUNNEL_TYPE_KY,
+                                    reply_len, reply);
+        }
+        break;
+    }
 #endif
 
 #if AP_GPS_ENABLED

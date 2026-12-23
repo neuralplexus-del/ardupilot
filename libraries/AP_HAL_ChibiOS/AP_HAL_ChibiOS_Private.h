@@ -13,6 +13,7 @@
 #include "Storage.h"
 #include "RCInput.h"
 #include "RCOutput.h"
+#include "RCOutput_KyteESC.h"
 #include "I2CDevice.h"
 #include "Flash.h"
 #include "DSP.h"

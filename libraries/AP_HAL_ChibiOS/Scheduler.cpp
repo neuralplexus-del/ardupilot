@@ -35,6 +35,7 @@
 #include <AP_HAL_ChibiOS/AnalogIn.h>
 #include <AP_HAL_ChibiOS/Storage.h>
 #include <AP_HAL_ChibiOS/RCOutput.h>
+#include <AP_HAL_ChibiOS/RCOutput_KyteESC.h>
 #include <AP_HAL_ChibiOS/RCInput.h>
 #include <AP_HAL_ChibiOS/CANIface.h>
 #include <AP_InternalError/AP_InternalError.h>
@@ -366,7 +367,10 @@ void Scheduler::_rcout_thread(void *arg)
     while (!sched->_hal_initialized) {
         sched->delay_microseconds(1000);
     }
-#if HAL_USE_PWM == TRUE
+#if defined(HAL_KYTE_ESC_ENABLED) && HAL_KYTE_ESC_ENABLED
+    // trampoline into the KyteESC rcout thread
+    ((RCOutput_KyteESC*)hal.rcout)->rcout_thread();
+#elif HAL_USE_PWM == TRUE
     // trampoline into the rcout thread
     ((RCOutput*)hal.rcout)->rcout_thread();
 #endif

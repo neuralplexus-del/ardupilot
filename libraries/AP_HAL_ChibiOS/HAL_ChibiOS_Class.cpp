@@ -94,7 +94,9 @@ static ChibiOS::Storage storageDriver;
 static ChibiOS::GPIO gpioDriver;
 static ChibiOS::RCInput rcinDriver;
 
-#if HAL_USE_PWM == TRUE
+#if defined(HAL_KYTE_ESC_ENABLED) && HAL_KYTE_ESC_ENABLED
+static ChibiOS::RCOutput_KyteESC rcoutDriver;
+#elif HAL_USE_PWM == TRUE
 static ChibiOS::RCOutput rcoutDriver;
 #else
 static Empty::RCOutput rcoutDriver;

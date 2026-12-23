@@ -15,6 +15,7 @@ namespace ChibiOS {
     class OpticalFlow;
     class RCInput;
     class RCOutput;
+    class RCOutput_KyteESC;
     class Scheduler;
     class Semaphore;
     class BinarySemaphore;
