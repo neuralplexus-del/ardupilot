@@ -93,15 +93,18 @@ static __attribute__((aligned(32))) uint16_t s_motor_rx[RCOutput_KyteESC::LANE_C
 static volatile uint8_t s_tx_index = 0U;
 static volatile uint8_t s_tx_limit = 0U;
 
-static inline void set_pin_af7(GPIO_TypeDef *port, uint8_t pin)
+static inline void set_pin_af7(stm32_gpio_t *port, uint8_t pin)
 {
     port->MODER   = (port->MODER & ~(3UL << (pin * 2U))) | (2UL << (pin * 2U));
     port->OTYPER &= ~(1UL << pin);
     port->OSPEEDR |= (3UL << (pin * 2U));
     port->PUPDR  &= ~(3UL << (pin * 2U));
-    const uint8_t reg_idx = (uint8_t)(pin >> 3U);
-    const uint8_t shift   = (uint8_t)((pin & 7U) * 4U);
-    port->AFR[reg_idx] = (port->AFR[reg_idx] & ~(0xFUL << shift)) | (7UL << shift);
+    const uint8_t shift = (uint8_t)((pin & 7U) * 4U);
+    if (pin < 8U) {
+        port->AFRL = (port->AFRL & ~(0xFUL << shift)) | (7UL << shift);
+    } else {
+        port->AFRH = (port->AFRH & ~(0xFUL << shift)) | (7UL << shift);
+    }
 }
 
 void RCOutput_KyteESC::_configure_pins(void)
