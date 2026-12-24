@@ -537,7 +537,7 @@ void RCOutput_KyteESC::_send_frame(uint8_t lane, const uint16_t *words, uint8_t 
     for (uint8_t i = 0U; i < n; i++) {
         const uint16_t w = (i == 0U) ? (uint16_t)(words[i] | 0x0100U) : (uint16_t)(words[i] & 0x00FFU);
         uint32_t timeout = KYTE_UART_TX_TIMEOUT;
-        while (!(u->ISR & USART_ISR_TXE) && --timeout) {}
+        while (!(u->ISR & USART_ISR_TXE_TXFNF) && --timeout) {}
         if (timeout == 0U) {
             return;
         }
