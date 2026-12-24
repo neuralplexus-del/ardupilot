@@ -53,7 +53,7 @@ using namespace ChibiOS;
 #define KYTE_DMA_TIMEOUT_ARM         200000U
 #define KYTE_UART_TX_TIMEOUT         200000U
 #define KYTE_TIM15_IRQ_PRIO          4U
-#define KYTE_UART_ERR_CLR_MASK       (USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NCF)
+#define KYTE_UART_ERR_CLR_MASK       (USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF)
 
 #define KYTE_FRAME_ADDR_BIT          0x100U
 #define KYTE_TELEM_DATA_MASK_14      0x3FU
@@ -318,13 +318,12 @@ void RCOutput_KyteESC::_tim15_irq_handler(void)
     }
 }
 
-extern "C" {
+extern "C" void STM32_TIM15_HANDLER(void);
 OSAL_IRQ_HANDLER(STM32_TIM15_HANDLER)
 {
     OSAL_IRQ_PROLOGUE();
     RCOutput_KyteESC::_tim15_irq_handler();
     OSAL_IRQ_EPILOGUE();
-}
 }
 
 void RCOutput_KyteESC::_launch_transfer(void)
