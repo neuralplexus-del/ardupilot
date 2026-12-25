@@ -22,9 +22,6 @@
 #include <AP_FlashStorage/AP_FlashStorage.h>
 #include "hwdef/common/flash.h"
 #include <AP_RAMTRON/AP_RAMTRON.h>
-#if defined(HAL_WITH_I2C_EEPROM) && HAL_WITH_I2C_EEPROM
-#include <AP_HAL/I2CDevice.h>
-#endif
 
 #define CH_STORAGE_SIZE HAL_STORAGE_SIZE
 
@@ -38,8 +35,6 @@
 #else
 #define CH_STORAGE_LINE_SHIFT 3
 #endif
-#elif defined(HAL_WITH_I2C_EEPROM) && HAL_WITH_I2C_EEPROM
-#define CH_STORAGE_LINE_SHIFT 4
 #elif defined(USE_POSIX) && !defined(HAL_WITH_RAMTRON)
 #define CH_STORAGE_LINE_SHIFT 9
 #else
@@ -67,7 +62,6 @@ private:
     enum class StorageBackend: uint8_t {
         None,
         FRAM,
-        I2CEEPROM,
         Flash,
         SDCard,
     };
@@ -104,12 +98,6 @@ private:
 
 #if HAL_WITH_RAMTRON
     AP_RAMTRON fram;
-#endif
-#if defined(HAL_WITH_I2C_EEPROM) && HAL_WITH_I2C_EEPROM
-    AP_HAL::OwnPtr<AP_HAL::I2CDevice> _i2c_eeprom;
-    uint32_t _last_eeprom_write_ms;
-    bool _i2c_eeprom_read_all(void);
-    bool _i2c_eeprom_write_line(uint16_t line, const uint8_t *data);
 #endif
 #ifdef USE_POSIX
     int log_fd;

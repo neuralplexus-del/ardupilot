@@ -1,4 +1,4 @@
-name: Build KyteDropH743 (1MB)
+name: Build KyteDropH743 (2MB)
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Build bootloader and ArduCopter (KyteDropH743)
+      - name: Build bootloader and ArduCopter (KyteDropH743 2MB)
         shell: bash
         run: |
           set -euo pipefail
@@ -31,7 +31,7 @@ jobs:
           echo "=== Building KyteDropH743 Bootloader (128 KB) ==="
           Tools/scripts/build_bootloaders.py KyteDropH743 || ls -lh Tools/bootloaders/KyteDropH743_bl.bin
 
-          echo "=== Configuring ArduCopter (KyteDropH743, 1 MB ceiling) ==="
+          echo "=== Configuring ArduCopter (KyteDropH743, 2 MB, internal flash storage) ==="
           ./waf configure --board KyteDropH743
           echo "=== Checking DMA2_Stream0 / DMA2_Stream1 are NOT claimed by ChibiOS ==="
           if grep -E "DMA2_STREAM[01]|STM32_DMA_STREAM_ID\(2, [01]\)" build/KyteDropH743/hwdef.h; then
@@ -41,6 +41,14 @@ jobs:
           fi
           echo "OK: DMA2_Stream0 and DMA2_Stream1 are free for RCOutput_KyteESC."
 
+          echo "=== Checking STORAGE_FLASH_PAGE 14 in hwdef.h ==="
+          if ! grep -E "^#define STORAGE_FLASH_PAGE 14$" build/KyteDropH743/hwdef.h; then
+            echo "ERROR: STORAGE_FLASH_PAGE 14 missing from build/KyteDropH743/hwdef.h!"
+            grep -n "STORAGE_FLASH_PAGE" build/KyteDropH743/hwdef.h || true
+            exit 1
+          fi
+          echo "OK: STORAGE_FLASH_PAGE 14 is configured in hwdef.h."
+
           echo "=== Building ArduCopter ==="
           ./waf copter
 
@@ -49,17 +57,18 @@ jobs:
           ls -lh build/KyteDropH743/bin/arducopter* Tools/bootloaders/KyteDropH743_bl.* || true
 
           BIN_BYTES=$(stat -c%s build/KyteDropH743/bin/arducopter.bin)
-          MAX_APP_BYTES=$((896 * 1024))
-          echo "arducopter.bin = ${BIN_BYTES} bytes (limit: ${MAX_APP_BYTES} bytes = 896 KB)"
+          MAX_APP_BYTES=$((1536 * 1024))
+          FREE_BYTES=$((MAX_APP_BYTES - BIN_BYTES))
+          echo "arducopter.bin = ${BIN_BYTES} bytes (limit: ${MAX_APP_BYTES} bytes = 1536 KB, free: ${FREE_BYTES} bytes)"
           if [ "${BIN_BYTES}" -gt "${MAX_APP_BYTES}" ]; then
-            echo "ERROR: arducopter.bin exceeds 896 KB app slot!"
+            echo "ERROR: arducopter.bin exceeds 1536 KB app slot!"
             exit 1
           fi
 
       - name: Upload firmware artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: KyteDropH743-arducopter-1mb
+          name: KyteDropH743-arducopter-2mb
           path: |
             build/KyteDropH743/bin/arducopter*
             build/KyteDropH743/hwdef.h

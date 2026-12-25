@@ -1,4 +1,4 @@
-# hw definition file for KyteDropH743 (STM32H743, 1 MB flash limit)
+# hw definition file for KyteDropH743 (STM32H743 2 MB, internal flash storage, no external EEPROM, MAVLink RAM logging)
 # Pinout matches local KyteDrop FC PCB (PINOUT.txt)
 
 # MCU class and specific type
@@ -10,8 +10,8 @@ APJ_BOARD_ID 1099
 # 12 MHz external crystal (PH0/PH1)
 OSCILLATOR_HZ 12000000
 
-# Strict 1 MB flash target (matches STM32H743VG or single bank on H743VI)
-FLASH_SIZE_KB 1024
+# 2 MB STM32H743 target (dual-bank flash with internal parameter storage)
+FLASH_SIZE_KB 2048
 FLASH_RESERVE_START_KB 128
 env OPTIMIZE -Os
 
@@ -19,7 +19,7 @@ env OPTIMIZE -Os
 STM32_ST_USE_TIMER 12
 define CH_CFG_ST_RESOLUTION 16
 
-# Minimize optional ArduPilot features to stay cleanly under 1 MB
+# Minimize optional ArduPilot features
 include ../include/minimize_features.inc
 
 # Strip PWM, DShot, BDShot, SerialLED, DroneCAN, Lua scripting & unused ESC backends
@@ -35,7 +35,7 @@ define AP_BLHELI_ENABLED 0
 define HAL_WITH_ESC_TELEM 1
 define HAL_KYTE_ESC_ENABLED 1
 
-# Reduce rare sensor backends & optional copter features for 1 MB headroom
+# Reduce rare sensor backends & optional copter features
 define AP_BARO_BACKEND_DEFAULT_ENABLED 0
 define AP_BARO_BMP581_ENABLED 1
 define HAL_BARO_ALLOW_INIT_NO_BARO 1
@@ -46,7 +46,10 @@ define AP_INERTIALSENSOR_BMI088_ENABLED 1
 define HAL_PROBE_EXTERNAL_I2C_COMPASSES 0
 define HAL_COMPASS_AUTO_ROT_DEFAULT 0
 define ALLOW_ARM_NO_COMPASS 1
-define HAL_LOGGING_ENABLED 0
+define HAL_LOGGING_ENABLED 1
+define HAL_LOGGING_FILESYSTEM_ENABLED 0
+define HAL_LOGGING_DATAFLASH_ENABLED 0
+define HAL_LOGGING_MAVLINK_ENABLED 1
 define HAL_GCS_ENABLED 1
 define AC_FENCE_ENABLED 1
 define HAL_PROXIMITY_ENABLED 0
@@ -94,11 +97,9 @@ PE3  BMI088_GYR_CS CS
 PB4  IMU2_CS OUTPUT HIGH
 PC11 BARO_CS OUTPUT HIGH
 
-# I2C buses: I2C2 (AT24C256C EEPROM), I2C3 (QMC5883L Mag)
+# I2C bus: I2C3 (QMC5883L Mag); I2C2 removed (no external EEPROM)
 # Marked NODMA so DMA2_Stream0/1 remain exclusively free for ESC RX DMA.
-I2C_ORDER I2C2 I2C3
-PB10 I2C2_SCL I2C2 NODMA
-PB11 I2C2_SDA I2C2 NODMA
+I2C_ORDER I2C3
 PA8  I2C3_SCL I2C3 NODMA
 PC9  I2C3_SDA I2C3 NODMA
 
@@ -115,18 +116,16 @@ PD10 LED0 OUTPUT LOW GPIO(90)
 define HAL_GPIO_A_LED_PIN 90
 define HAL_GPIO_LED_OFF 0
 
-# External AT24C256C I2C2 EEPROM parameter storage (consumes 0 KB internal flash)
-define HAL_STORAGE_SIZE 16384
-define HAL_WITH_I2C_EEPROM 1
-define HAL_STORAGE_I2C_EEPROM_BUS 0
-define HAL_STORAGE_I2C_EEPROM_ADDR 0x50
+# Internal STM32H743 2 MB flash storage (last two 128 KB sectors: pages 14 & 15)
+define HAL_STORAGE_SIZE 32768
+STORAGE_FLASH_PAGE 14
 
 # SPI devices & sensor declarations
 SPIDEV bmi088_a SPI4 DEVID1 BMI088_ACC_CS MODE0 1*MHZ 10*MHZ
 SPIDEV bmi088_g SPI4 DEVID2 BMI088_GYR_CS MODE0 1*MHZ 10*MHZ
 
 IMU BMI088 SPI:bmi088_a SPI:bmi088_g ROTATION_NONE
-COMPASS QMC5883L I2C:1:0x0D 0 ROTATION_NONE
+COMPASS QMC5883L I2C:0:0x0D 0 ROTATION_NONE
 
 # Default serial protocol assignments
 define DEFAULT_SERIAL1_PROTOCOL 5  # GPS

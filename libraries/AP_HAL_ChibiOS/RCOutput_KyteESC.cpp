@@ -2,8 +2,8 @@
  * KyteDrop Dual-Lane 9-Bit Serial ESC RCOutput Backend for ArduPilot (ChibiOS)
  *
  * Ported directly from KyteDrop Hardware/motor_bus.c:
- *   - MOTOR1: UART7  TX=PE8 (AF7), RX=PE7 (AF7), DMA1_Stream4 (DMAMUX1 ch4 req 79)
- *   - MOTOR2: USART3 TX=PD8 (AF7), RX=PD9 (AF7), DMA1_Stream5 (DMAMUX1 ch5 req 45)
+ *   - MOTOR1: UART7  TX=PE8 (AF7), RX=PE7 (AF7), DMA2_Stream0 (DMAMUX1 ch8 req 79)
+ *   - MOTOR2: USART3 TX=PD8 (AF7), RX=PD9 (AF7), DMA2_Stream1 (DMAMUX1 ch9 req 45)
  *   - Pacer : TIM15 @ 166 us per node burst (1 Mbps, 9-bit wake/mute, 2 stop bits)
  */
 #include <hal.h>
@@ -32,7 +32,7 @@ using namespace ChibiOS;
 #define KYTE_ESC_POLES               14U
 #endif
 #ifndef KYTE_ESC_PWM_FREQ_HZ
-#define KYTE_ESC_PWM_FREQ_HZ         24000U
+#define KYTE_ESC_PWM_FREQ_HZ         20000U
 #endif
 #ifndef KYTE_ESC_CURRENT_SCALE_A
 #define KYTE_ESC_CURRENT_SCALE_A     0.01f
